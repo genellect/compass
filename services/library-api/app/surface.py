@@ -186,8 +186,8 @@ def create_surface_app(surface: str) -> FastAPI:
             valid_edge_origin = (
                 1 <= len(supplied_edge_secret) <= 512
                 and secrets.compare_digest(
-                    supplied_edge_secret,
-                    expected_edge_secret,
+                    supplied_edge_secret.encode("utf-8"),
+                    expected_edge_secret.encode("utf-8"),
                 )
             )
             if not valid_edge_origin:
