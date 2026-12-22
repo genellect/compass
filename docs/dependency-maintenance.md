@@ -2,7 +2,7 @@
 
 Status: Operational Runbook
 Scope: ソース、lockfile、開発・CI環境の非本番監査
-Last verified: 2026-10-23
+Last verified: 2026-12-22
 
 ## 再現可能なインストール
 
@@ -154,3 +154,34 @@ Python・Library APIはNodeを使用しないため対象外とした。
 
 Rollback: `.node-version`、`.devcontainer/toolchain.env`、`.devcontainer/devcontainer.json`を22.16.0の値へ戻すcommitを作る。
 即時の復旧が必要な場合は、Cloudflare Pages dashboardで直前のProduction deploymentへrollbackする。
+
+## 2026-12-22の修正記録
+
+修正前の`npm audit`は15件（critical 2 / high 4 / moderate 9）、2026-12-21の週次監査（OSV照合）はPython 2パッケージを検出した。
+修正後の`npm audit`は0件である。更新はすべて非majorである。Pythonの更新後の版は、PyPIが公開する脆弱性情報で該当なしを確認した。
+
+| 対象 | 更新 | 利用経路・判断 |
+|---|---|---|
+| Zod | 4.4.3 → 4.6.7 | 本番依存。Community・ContactのPages Functionsで入力を検証する。大きな配列の検証でメモリを使い切る問題。両Functionは検証前に本文を16 KiBへ制限しており、悪用の余地は限られる |
+| Next.js / eslint-config-next | 16.4.3 → 16.5.3 | cache・画像最適化・Edge runtimeの修正。静的export・`images.unoptimized`の配信では該当サーバー処理を使わない |
+| semver | 7.8.5 → 7.8.6、6.3.1 → 6.3.2 | 推移依存。範囲解析のReDoS |
+| wrangler / miniflare / ws | 4.152.0 → 4.176.2 / 5.20261019.2-beta → 5.20261217.1 / 8.21.0 → 8.23.1 | 開発・Preview用CLI。`ws`のメモリ枯渇を解消する。wranglerの依存追加により開発用の推移依存が増える |
+| vite | 8.2.4 → 8.4.5 | Vitestの推移依存。ネットワークへ公開した開発サーバーのRCE。公開サイトには含まれない |
+| cross-spawn | 7.0.6 → 7.1.2 | 開発依存。Windowsでのコマンド・引数インジェクション |
+| typescript-eslint / minimatch | 8.72.0 → 8.77.0 / 10.2.6 → 11.0.21 | 開発依存。minimatchのDoS |
+| pyasn1 | 0.6.4 → 0.6.5 | Python依存（google-auth経由）。advisory 4件 |
+| msgpack | 1.2.1 → 1.2.4 | Python依存（cachecontrol経由）。advisory 1件 |
+
+出典: [Zod](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)、
+[Vite](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)、
+[cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)、
+[ws](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)、
+[minimatch](https://github.com/advisories/GHSA-g3hv-75wg-m249)、
+[semver](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)、
+[Next.js](https://github.com/advisories/GHSA-f3mh-rxg3-f5g2)、
+[pyasn1](https://github.com/advisories/GHSA-2qm8-x737-gmw5)、
+[msgpack](https://github.com/advisories/GHSA-j586-36cw-2gc2)。
+Next.jsとpyasn1の残りのadvisoryは`npm audit --json`と`npm run audit:python`の出力で確認できる。
+
+本番のLibrary APIへPythonの更新を反映するには、別途承認を得たimageの再buildとCloud Runのdeployが必要である。
+脆弱なバージョンの存在は悪用の証拠ではない。本番ログ・開発端末の侵害調査は行っていない。
