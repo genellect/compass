@@ -113,3 +113,18 @@ test("tracked dotenv and credential helper files fail by file type", () => {
   ]);
   assert.deepEqual(examples, []);
 });
+
+test("public source boundary rejects provider token formats", () => {
+  const body = "aB3dE5gH7j".repeat(6);
+  for (const [rule, value] of [
+    ["github_fine_grained_token", `github_pat_${body.slice(0, 22)}_${body.slice(0, 59)}`],
+    ["npm_token", `npm_${body.slice(0, 36)}`],
+    ["supabase_access_token", `sbp_${"a1b2c3d4e5".repeat(4)}`],
+    ["slack_token", `xoxb-${body.slice(0, 24)}`],
+    ["stripe_live_secret", `sk_${"live"}_${body.slice(0, 24)}`]
+  ]) {
+    assert.deepEqual(publicSourceFindings([{ file: "fixture.txt", contents: value }]), [
+      { file: "fixture.txt", rule }
+    ]);
+  }
+});
