@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createContext, runInContext, type Context } from "node:vm";
 import { describe, expect, it } from "vitest";
@@ -40,6 +41,8 @@ type GasContext = Context & {
 
 function createGasRuntime(options: {
   adminEmail?: string;
+  failSends?: number;
+  now?: () => number;
   quota?: number;
   secret?: string;
 } = {}) {
@@ -58,12 +61,20 @@ function createGasRuntime(options: {
     getProperty(key: string) {
       return properties.get(key) ?? null;
     },
+    getProperties() {
+      return Object.fromEntries(properties);
+    },
+    deleteProperty(key: string) {
+      properties.delete(key);
+      return scriptProperties;
+    },
     setProperty(key: string, value: string) {
       properties.set(key, value);
       return scriptProperties;
     }
   };
 
+  let remainingFailures = options.failSends ?? 0;
   const context = createContext({
     console: { error: () => undefined },
     ContentService: {
@@ -87,6 +98,10 @@ function createGasRuntime(options: {
     MailApp: {
       getRemainingDailyQuota: () => options.quota ?? 1000,
       sendEmail(to: string, subject: string, body: string, emailOptions: SentEmail["options"]) {
+        if (remainingFailures > 0) {
+          remainingFailures -= 1;
+          throw new Error("synthetic mail failure");
+        }
         sentEmails.push({ to, subject, body, options: emailOptions });
       }
     },
@@ -94,12 +109,19 @@ function createGasRuntime(options: {
       getScriptProperties: () => scriptProperties
     },
     Utilities: {
+      Charset: { UTF_8: "UTF-8" },
+      computeHmacSha256Signature: (value: string, secret: string) =>
+        Array.from(new Int8Array(createHmac("sha256", secret).update(value).digest())),
       formatDate: () => "2026-07-29 10:23:45",
       newBlob: (content: string) => ({ getBytes: () => Array.from(new TextEncoder().encode(content)) })
     }
   }) as GasContext;
 
   runInContext(gasSource, context);
+  if (options.now) {
+    context.testNow = options.now;
+    runInContext("Date.now = () => testNow();", context);
+  }
   return { context, properties, sentEmails };
 }
 
@@ -229,6 +251,44 @@ https://compass-official.pages.dev/
     const result = post(runtime.context, payload);
 
     expect(result).toEqual({ ok: false, code: "quota" });
+    expect(runtime.sentEmails).toHaveLength(0);
+  });
+
+  it("limits new applications per address without storing the address or blocking retries", () => {
+    const runtime = createGasRuntime();
+    const id = (n: number) => `1f386090-84e0-4c2f-a4d7-6f8f4f8ad14${n}`;
+    for (const n of [1, 2, 3]) expect(post(runtime.context, { ...payload, requestId: id(n) }).ok).toBe(true);
+    expect(post(runtime.context, { ...payload, requestId: id(4) })).toEqual({ ok: false, code: "rate_limited" });
+    expect(post(runtime.context, { ...payload, requestId: id(3) })).toMatchObject({ ok: true, duplicate: true });
+    expect(post(runtime.context, { ...payload, requestId: id(5), email: "other@st.kitasato-u.ac.jp" }).ok).toBe(true);
+    expect(runtime.sentEmails).toHaveLength(8);
+    expect(JSON.stringify([...runtime.properties])).not.toContain(payload.email);
+  });
+
+  it("accepts new applications again after the 24-hour window and clears expired records", () => {
+    let now = Date.parse("2026-07-29T00:00:00.000Z");
+    const runtime = createGasRuntime({ now: () => now });
+    const id = (n: number) => `1f386090-84e0-4c2f-a4d7-6f8f4f8ad14${n}`;
+    for (const n of [1, 2, 3]) expect(post(runtime.context, { ...payload, requestId: id(n) }).ok).toBe(true);
+    expect(post(runtime.context, { ...payload, requestId: id(4) }).code).toBe("rate_limited");
+
+    now += 24 * 60 * 60 * 1000;
+    expect(post(runtime.context, { ...payload, requestId: id(5), email: "other@st.kitasato-u.ac.jp" }).ok).toBe(true);
+    expect([...runtime.properties.keys()].filter((key) => key.startsWith("COMMUNITY_RATE_EMAIL_"))).toHaveLength(1);
+    expect(post(runtime.context, { ...payload, requestId: id(4) }).ok).toBe(true);
+  });
+
+  it("does not count applications whose mail was never sent", () => {
+    const runtime = createGasRuntime({ failSends: 5 });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect(post(runtime.context, payload)).toEqual({ ok: false, code: "email" });
+    }
+    expect(post(runtime.context, payload).ok).toBe(true);
+  });
+
+  it("rejects control characters in the name", () => {
+    const runtime = createGasRuntime();
+    expect(post(runtime.context, { ...payload, name: "山田\n太郎" })).toEqual({ ok: false, code: "validation" });
     expect(runtime.sentEmails).toHaveLength(0);
   });
 });
