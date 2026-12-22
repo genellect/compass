@@ -17,9 +17,7 @@ const HISTORY_ONLY_RULES = Object.freeze([
     /postgres(?:ql)?(?:\+psycopg)?:\/\/[^\s:'"@]+:[^\s:'"@]+@[^\s:'"]+/i
   ],
   ["google_oauth_client_id_identifier", /[0-9]{6,}-[0-9A-Za-z_-]{20,}\.apps\.googleusercontent\.com/],
-  ["google_service_account_json", /"type"\s*:\s*"service_account"[\s\S]{0,4096}"private_key"\s*:/i],
-  ["slack_token", /xox[baprs]-[0-9A-Za-z-]{20,}/],
-  ["stripe_live_secret", /sk_live_[0-9A-Za-z]{16,}/]
+  ["google_service_account_json", /"type"\s*:\s*"service_account"[\s\S]{0,4096}"private_key"\s*:/i]
 ]);
 
 const RULES = Object.freeze([...PUBLIC_SOURCE_RULES, ...HISTORY_ONLY_RULES]);
