@@ -1,6 +1,6 @@
 # 公開リポジトリ前提のセキュリティ境界
 
-最終更新: 2026-08-03
+最終更新: 2026-12-22
 
 ## 1. 前提
 
@@ -85,6 +85,8 @@ DB credential rotation、監査を同時に行う。
 - Production Gateは、Git対象sourceと公開artifactを別々に秘密情報scanする。
 - `npm run verify:public-source` は、追跡対象と追加予定のテキスト設定を検査し、
   実allowlist、秘密鍵、主要provider credential、個人PCの絶対pathを拒否する。
+  provider credentialには、GitHub（fine-grained tokenを含む）、npm、Supabase、Slack、Stripe、Google、
+  AWS、OpenAI、Neonの形式を含む。検査はpush後にCIで動くため、push前の遮断はGitHubのPush protectionが担う。
 - 名簿のCSV / Excel / database dumpと、追跡された `out` / `.next` / `outputs` は、
   内容にかかわらず公開source gateで拒否する。
 - Terraform stateと実`*.tfvars`も内容にかかわらず拒否し、remote backend以外のstateや
