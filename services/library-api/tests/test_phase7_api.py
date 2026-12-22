@@ -142,12 +142,13 @@ def test_phase7_registration_grant_status_and_revoke_e2e(
     assert pending_status.status_code == 200
     assert pending_status.json()["driveAccessStatus"] == "pending"
 
-    unauthorized_worker = client.post(
-        "/phase7/internal/operations/process",
-        headers={"X-Phase7-Worker-Token": "wrong-worker-token"},
-        json={"limit": 10},
-    )
-    assert unauthorized_worker.status_code == 403
+    for wrong_token in ("wrong-worker-token", b"\xe9" * 40):
+        unauthorized_worker = client.post(
+            "/phase7/internal/operations/process",
+            headers={"X-Phase7-Worker-Token": wrong_token},
+            json={"limit": 10},
+        )
+        assert unauthorized_worker.status_code == 403
 
     processed = client.post(
         "/phase7/internal/operations/process",

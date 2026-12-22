@@ -346,3 +346,21 @@ def test_edge_secret_is_plumbed_only_as_private_runtime_configuration() -> None:
     assert RESERVED_EDGE_SECRET not in main
     assert RESERVED_EDGE_SECRET not in variables
     assert RESERVED_EDGE_SECRET not in example
+
+
+def test_non_ascii_edge_secret_is_concealed_like_any_other_mismatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = _production_settings()
+    monkeypatch.setattr("app.surface.get_settings", lambda: settings)
+    monkeypatch.setattr("app.main.get_settings", lambda: settings)
+
+    response = TestClient(
+        create_surface_app("admin"), raise_server_exceptions=False
+    ).get(
+        "/admin/v1/session",
+        headers={"X-Library-Admin-Edge-Secret": b"\xe9" * 40},
+    )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Not found"}

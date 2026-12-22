@@ -188,7 +188,10 @@ def require_phase7_worker_boundary(
         )
     if not cloud_run_mode and (
         worker_token is None
-        or not secrets.compare_digest(worker_token, expected_key)
+        or not secrets.compare_digest(
+            worker_token.encode("utf-8"),
+            expected_key.encode("utf-8"),
+        )
     ):
         raise HTTPException(status_code=403, detail="worker_access_denied")
     try:
