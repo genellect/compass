@@ -22,6 +22,11 @@ export const PUBLIC_SOURCE_RULES = Object.freeze([
   ["openai_api_key", /sk-(?:proj-)?[0-9A-Za-z_-]{20,}/],
   ["aws_access_key", /AKIA[0-9A-Z]{16}/],
   ["github_token", /gh[pousr]_[0-9A-Za-z]{20,}/],
+  ["github_fine_grained_token", /github_pat_[0-9A-Za-z]{22}_[0-9A-Za-z]{59}/],
+  ["npm_token", /\bnpm_[0-9A-Za-z]{36}\b/],
+  ["supabase_access_token", /\bsbp_[0-9a-f]{40}\b/],
+  ["slack_token", /xox[baprs]-[0-9A-Za-z-]{20,}/],
+  ["stripe_live_secret", /sk_live_[0-9A-Za-z]{16,}/],
   ["absolute_windows_user_path", /[A-Z]:[\\/]Users[\\/][^\\/\s'"]+/i],
   [
     "committed_admin_allowlist",
