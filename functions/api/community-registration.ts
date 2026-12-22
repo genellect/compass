@@ -246,6 +246,9 @@ export async function onRequest(context: PagesContext): Promise<Response> {
       console.error(
         `Community registration email delivery failed for request ${parsed.data.requestId}. ${gasDiagnostic(outcome)}`
       );
+      if (outcome.reason === "gas_rate_limited") {
+        return jsonResponse({ ok: false, code: "rate_limited", message: "このメールアドレスでの申請が続いています。24時間ほどおいて再度お試しください。" }, 429);
+      }
       return jsonResponse({ ok: false, code: "email", message: "メール送信を完了できませんでした。時間をおいて再度お試しください。" }, 502);
     }
   } catch (error) {

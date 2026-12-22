@@ -2,6 +2,9 @@ const CONFIG = Object.freeze({
   ADMIN_EMAIL_PROPERTY: "COMMUNITY_ADMIN_RECIPIENT_EMAIL",
   FORM_SECRET_PROPERTY: "FORM_SHARED_SECRET",
   IDEMPOTENCY_PROPERTY: "COMMUNITY_REGISTRATION_IDEMPOTENCY",
+  EMAIL_RATE_PREFIX: "COMMUNITY_RATE_EMAIL_",
+  EMAIL_RATE_WINDOW_MS: 24 * 60 * 60 * 1000,
+  EMAIL_RATE_LIMIT: 3,
   MAX_BODY_BYTES: 16 * 1024,
   MAX_TRACKED_REQUESTS: 50,
   SENDER_NAME: "COMPASS",
@@ -92,6 +95,15 @@ function doPost(event) {
       return jsonResponse_({ ok: true, requestId: payload.requestId, duplicate: true });
     }
 
+    // A retry of a partly delivered request is already in the ledger and must
+    // always be allowed to finish, so only new applications are limited.
+    const now = Date.now();
+    const emailRateKey = emailRateKey_(expectedSecret, payload.email);
+    const recentApplications = readEmailRate_(scriptProperties, emailRateKey, now);
+    if (!ledger[payload.requestId] && recentApplications.length >= CONFIG.EMAIL_RATE_LIMIT) {
+      return jsonResponse_({ ok: false, code: "rate_limited" });
+    }
+
     if (MailApp.getRemainingDailyQuota() < pendingRecipients) {
       console.error(`Community registration mail quota is insufficient. requestId=${payload.requestId}`);
       return jsonResponse_({ ok: false, code: "quota" });
@@ -110,6 +122,9 @@ function doPost(event) {
       state.operatorSent = true;
       state.updatedAt = new Date().toISOString();
       saveLedgerState_(scriptProperties, ledger, payload.requestId, state);
+      // Count an application only once mail was sent, so failures never lock
+      // an applicant out.
+      scriptProperties.setProperty(emailRateKey, JSON.stringify(recentApplications.concat(now)));
     }
 
     if (!state.applicantSent) {
@@ -201,7 +216,7 @@ function validateRegistration_(raw) {
     : [];
   const interests = raw.interests.map((item) => typeof item === "string" ? item.trim() : "");
 
-  if (name.length < 2 || name.length > 20) return { ok: false };
+  if (name.length < 2 || name.length > 20 || /[\u0000-\u001F\u007F]/.test(name)) return { ok: false };
   if (email.length > 254 || !/^[^\s@]+@st\.kitasato-u\.ac\.jp$/.test(email)) return { ok: false };
   if (facultyDepartment.length < 5 || facultyDepartment.length > 30) return { ok: false };
   if (!/^[A-Z]{2}\d{5,6}$/.test(studentId)) return { ok: false };
@@ -292,6 +307,38 @@ COMPASSにご関心をお寄せいただき、ありがとうございます。
 公式サイト
 https://compass-official.pages.dev/
 ――――――――――――――――`;
+}
+
+// The key holds an HMAC of the address, never the address itself.
+function emailRateKey_(secret, email) {
+  return CONFIG.EMAIL_RATE_PREFIX + hmacHex_(secret, `community-rate-v1:${email}`);
+}
+
+function readEmailRate_(scriptProperties, emailRateKey, now) {
+  const cutoff = now - CONFIG.EMAIL_RATE_WINDOW_MS;
+  const properties = scriptProperties.getProperties();
+  Object.keys(properties).forEach((key) => {
+    if (key.startsWith(CONFIG.EMAIL_RATE_PREFIX) && !readTimestamps_(properties[key], cutoff).length) {
+      scriptProperties.deleteProperty(key);
+    }
+  });
+  return readTimestamps_(properties[emailRateKey], cutoff);
+}
+
+function readTimestamps_(raw, cutoff) {
+  try {
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed.filter((value) => Number.isFinite(value) && value > cutoff) : [];
+  } catch (_error) {
+    return [];
+  }
+}
+
+function hmacHex_(secret, value) {
+  return Utilities
+    .computeHmacSha256Signature(value, secret, Utilities.Charset.UTF_8)
+    .map((byte) => (byte < 0 ? byte + 256 : byte).toString(16).padStart(2, "0"))
+    .join("");
 }
 
 function readLedger_(scriptProperties) {

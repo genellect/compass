@@ -142,6 +142,20 @@ describe("community registration Pages Function", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("returns 429 with a retry message when GAS limits repeated applications", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(acceptedTurnstile())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, code: "rate_limited" }), { status: 200 })));
+
+    const response = await onRequest({ env, request: registrationRequest() });
+    const result = await response.json() as { code: string; message: string };
+
+    expect(response.status).toBe(429);
+    expect(result.code).toBe("rate_limited");
+    expect(result.message).toContain("24時間");
+  });
+
   it("returns an email error when GAS does not confirm the same request", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const fetchMock = vi.fn()
