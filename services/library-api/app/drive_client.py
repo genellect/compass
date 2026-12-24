@@ -54,6 +54,18 @@ class DrivePermissionClient(Protocol):
     ) -> None: ...
 
 
+def _path_segment(identifier: str) -> str:
+    """Encode an identifier so it always stays one segment of the request path.
+
+    Percent-encoding leaves "." and ".." unchanged, and HTTP clients then
+    normalize them away. A permission deletion would silently become a request
+    against the parent file, so such values are refused before any request.
+    """
+    if identifier in {"", ".", ".."}:
+        raise DriveClientError("drive_request_rejected", retryable=False)
+    return quote(identifier, safe="")
+
+
 class GoogleDrivePermissionClient:
     def __init__(self, settings: Settings) -> None:
         settings.validate_phase7_google_drive_configuration()
@@ -223,7 +235,7 @@ class GoogleDrivePermissionClient:
         normalized_email = normalize_email(email)
         page_token = ""
         observed_tokens: set[str] = set()
-        encoded_resource = quote(resource_id, safe="")
+        encoded_resource = _path_segment(resource_id)
 
         for _ in range(20):
             params: dict[str, str | int | bool] = {
@@ -282,7 +294,7 @@ class GoogleDrivePermissionClient:
         resource_id: str,
         email: str,
     ) -> DrivePermission:
-        encoded_resource = quote(resource_id, safe="")
+        encoded_resource = _path_segment(resource_id)
         payload = self._request(
             "POST",
             f"files/{encoded_resource}/permissions",
@@ -312,8 +324,8 @@ class GoogleDrivePermissionClient:
         resource_id: str,
         permission_id: str,
     ) -> None:
-        encoded_resource = quote(resource_id, safe="")
-        encoded_permission = quote(permission_id, safe="")
+        encoded_resource = _path_segment(resource_id)
+        encoded_permission = _path_segment(permission_id)
         self._request(
             "DELETE",
             f"files/{encoded_resource}/permissions/{encoded_permission}",
