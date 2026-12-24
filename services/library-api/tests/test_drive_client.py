@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+import requests
 
 from app.config import Settings
 from app.drive_client import (
@@ -234,3 +235,52 @@ def test_drive_reason_is_extracted_from_modern_details_shape(monkeypatch) -> Non
     assert captured.value.code == "drive_app_not_authorized_to_children"
     assert captured.value.retryable is False
     assert "student@" not in str(captured.value)
+
+
+@pytest.mark.parametrize("identifier", ["", ".", ".."])
+def test_identifiers_that_would_change_the_path_are_refused_before_any_request(
+    monkeypatch,
+    identifier: str,
+) -> None:
+    client, session = client_with_responses(monkeypatch, [])
+    email = "student@st.kitasato-u.ac.jp"
+
+    for call in (
+        lambda: client.delete_permission("folder", identifier),
+        lambda: client.delete_permission(identifier, "permission"),
+        lambda: client.find_permission(identifier, email),
+        lambda: client.create_reader_permission(identifier, email),
+    ):
+        with pytest.raises(DriveClientError) as caught:
+            call()
+        assert caught.value.code == "drive_request_rejected"
+        assert caught.value.retryable is False
+    assert session.requests == []
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        "12345678901234567890",
+        "anyoneWithLink",
+        "...",
+        "../../about",
+        "a/../b",
+        "//evil.example/x",
+        "@evil.example",
+        "id?x=1#y",
+        "a%2f..%2fb",
+    ],
+)
+def test_identifiers_stay_one_segment_of_the_drive_permission_path(
+    monkeypatch,
+    identifier: str,
+) -> None:
+    client, session = client_with_responses(monkeypatch, [FakeResponse(204)])
+    client.delete_permission("folder", identifier)
+
+    prepared = requests.Request("DELETE", session.requests[0]["url"]).prepare()
+    prefix = "https://www.googleapis.com/drive/v3/files/folder/permissions/"
+    assert prepared.url is not None and prepared.url.startswith(prefix)
+    segment = prepared.url.removeprefix(prefix)
+    assert segment and not set(segment) & set("/?#")
