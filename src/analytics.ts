@@ -1,14 +1,19 @@
 export const COMPASS_PARENT_GA_MEASUREMENT_ID = "G-EHKJ8B8N0Y" as const;
-export const ANALYTICS_HOSTNAME = "compass-official.pages.dev";
+/**
+ * Production hosts. yuto-matsui.com is served by its own repository since
+ * 2026-11-15; it stays here because rolling that cutover back serves it from
+ * this build again, and its visitors must still be counted then.
+ */
+export const ANALYTICS_HOSTNAMES = ["compass-official.pages.dev", "yuto-matsui.com"];
 
 /**
- * Starts GA4 only for visitors of the production host. Automated browsers and
+ * Starts GA4 only for visitors of the production hosts. Automated browsers and
  * Preview/local hosts never run the tag. The owner opens /?measure=off once per
  * browser to leave the count and /?measure=on to return; the notice reads the
  * stored value back, so it never confirms a failed change.
  */
 export const analyticsScript = `(function () {
-if (navigator.webdriver || location.hostname !== ${JSON.stringify(ANALYTICS_HOSTNAME)}) return;
+if (navigator.webdriver || ${JSON.stringify(ANALYTICS_HOSTNAMES)}.indexOf(location.hostname) < 0) return;
 var choice = new URLSearchParams(location.search).get('measure'), stored = null;
 try {
   if (choice === 'off') localStorage.setItem('measure', 'off');

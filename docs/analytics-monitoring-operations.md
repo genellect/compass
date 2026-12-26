@@ -30,7 +30,7 @@ The old Future Strategy Library and Interactive-introduction GA4 properties may 
 
 ### Who is counted
 
-`src/analytics.ts` starts the tag only on `compass-official.pages.dev`, and never for automated browsers (`navigator.webdriver`), Preview, or local hosts. To leave a browser out of the count, open `https://compass-official.pages.dev/?measure=off` once in it; the page confirms the stored choice. `/?measure=on` returns it. The choice is per browser and per site, and Safari may drop it after a period without visits, in which case open the link again.
+`src/analytics.ts` starts the tag only on `compass-official.pages.dev` and, should its cutover to `genellect/yuto-matsui-site` be rolled back, `yuto-matsui.com`. It never starts for automated browsers (`navigator.webdriver`), Preview, or local hosts. To leave a browser out of the count, open `https://compass-official.pages.dev/?measure=off` once in it; the page confirms the stored choice. `/?measure=on` returns it. The choice is per browser and per site, and Safari may drop it after a period without visits, in which case open the link again.
 
 ### Events
 

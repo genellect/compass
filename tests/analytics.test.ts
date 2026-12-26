@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ANALYTICS_HOSTNAME, analyticsScript, trackEvent } from "../src/analytics";
+import { ANALYTICS_HOSTNAMES, analyticsScript, trackEvent } from "../src/analytics";
 
 /** Runs the inline script as a page would, without loading anything from Google. */
 function visit({
-  hostname = ANALYTICS_HOSTNAME,
+  hostname = ANALYTICS_HOSTNAMES[0],
   webdriver = false,
   search = "",
   storage = new Map<string, string>(),
@@ -51,18 +51,20 @@ const commands = (page: Record<string, unknown>) => (page.dataLayer as unknown[]
 describe("GA4", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("starts once for a visitor of the production host", () => {
-    const { page, tags } = visit();
-    expect(tags).toEqual(["https://www.googletagmanager.com/gtag/js?id=G-EHKJ8B8N0Y"]);
-    expect(commands(page).map((command) => Array.from(command as ArrayLike<unknown>)[0])).toEqual([
-      "js",
-      "config",
-    ]);
-  });
+  it.each(["compass-official.pages.dev", "yuto-matsui.com"])(
+    "starts once for a visitor of %s",
+    (hostname) => {
+      const { page, tags } = visit({ hostname });
+      expect(tags).toEqual(["https://www.googletagmanager.com/gtag/js?id=G-EHKJ8B8N0Y"]);
+      expect(commands(page).map((command) => Array.from(command as ArrayLike<unknown>)[0])).toEqual(
+        ["js", "config"],
+      );
+    },
+  );
 
   it.each([
     ["an automated browser", { webdriver: true }],
-    ["a Preview host", { hostname: `branch.${ANALYTICS_HOSTNAME}` }],
+    ["a Preview host", { hostname: `branch.${ANALYTICS_HOSTNAMES[0]}` }],
     ["a local host", { hostname: "127.0.0.1" }],
   ])("never starts for %s", (_name, options) => {
     const { page, tags } = visit(options);
