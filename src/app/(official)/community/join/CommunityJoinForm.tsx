@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { trackEvent } from "@/analytics";
 import {
   COMMUNITY_REGISTRATION_ENDPOINT,
   communityRegistrationFieldSchemas,
@@ -222,6 +223,8 @@ export function CommunityJoinForm() {
         throw new Error(result.message || "送信を完了できませんでした。時間をおいて再度お試しください。");
       }
 
+      // A filled honeypot is treated as spam, so it is not counted.
+      if (!honeypotRef.current?.value) trackEvent("community_join_submit");
       setStatus("success");
     } catch (error) {
       setStatus("idle");

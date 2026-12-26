@@ -276,6 +276,18 @@ if (!/<h2 id="resources-title"><span>知らなかった未来に、<\/span><span
   throw new Error("Resources title must preserve its semantic two-line structure.");
 }
 
+// The form routes have their own CSP. GA4 collects through regional hosts as well
+// as www, and a wildcard does not cover the bare host, so a narrower list silently
+// drops events from these two pages.
+const deliveredHeaders = await readFile(path.join(out, "_headers"), "utf8");
+for (const route of ["/community/join/*", "/contact/*"]) {
+  const block = deliveredHeaders.split(/\n\s*\n/).find((entry) => entry.startsWith(`${route}\n`)) ?? "";
+  const connectSource = block.match(/connect-src\s+([^;]+);/)?.[1].split(/\s+/) ?? [];
+  for (const host of ["https://*.google-analytics.com", "https://analytics.google.com", "https://*.analytics.google.com", "https://*.googletagmanager.com"]) {
+    if (!connectSource.includes(host)) throw new Error(`${route} CSP connect-src must allow ${host} for GA4.`);
+  }
+}
+
 const parentGaMeasurementId = "G-EHKJ8B8N0Y";
 for (const [html, label] of [
   [official, "Official page"],

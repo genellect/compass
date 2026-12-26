@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { CONTACT_RETURN_TO_ENTRANCE } from "./contact-entry-events";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { trackEvent } from "@/analytics";
 import {
   CONTACT_ENDPOINT,
   CONTACT_FORM_ERROR_MESSAGE,
@@ -488,6 +489,8 @@ export function ContactForm() {
         throw new Error(result.message || "お問い合わせを送信できませんでした。時間をおいて再度お試しください。");
       }
 
+      // A filled honeypot is treated as spam, so it is not counted.
+      if (!honeypotRef.current?.value) trackEvent("contact_submit");
       setStatus("success");
     } catch (error) {
       setStatus("idle");

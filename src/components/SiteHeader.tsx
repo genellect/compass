@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { trackEvent } from "../analytics";
 import {
   FUTURE_STRATEGY_LIBRARY_REGISTRATION_HREF,
   isExternalCompassHref
@@ -144,9 +145,7 @@ function libraryViewportCategory() {
 }
 
 function trackLibraryRegistration(placement: "header" | "mobile-menu") {
-  const dataLayer = (window as Window & { dataLayer?: unknown[] }).dataLayer;
-  dataLayer?.push({
-    event: "fsl_cta_click",
+  trackEvent("fsl_cta_click", {
     placement,
     viewport_category: libraryViewportCategory()
   });
