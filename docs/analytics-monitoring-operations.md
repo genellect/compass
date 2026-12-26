@@ -28,6 +28,22 @@ All deployed routes in the static Pages project use the parent-site measurement 
 
 The old Future Strategy Library and Interactive-introduction GA4 properties may be retained for historical reporting, but their measurement IDs must not be emitted by the deployed static-site routes after this release. Do not delete the old properties as part of this setup.
 
+### Who is counted
+
+`src/analytics.ts` starts the tag only on `compass-official.pages.dev`, and never for automated browsers (`navigator.webdriver`), Preview, or local hosts. To leave a browser out of the count, open `https://compass-official.pages.dev/?measure=off` once in it; the page confirms the stored choice. `/?measure=on` returns it. The choice is per browser and per site, and Safari may drop it after a period without visits, in which case open the link again.
+
+### Events
+
+| Event | Sent when | Parameters |
+|---|---|---|
+| `fsl_cta_click` | A Future Strategy Library registration button is clicked | `placement`, `viewport_category` |
+| `community_join_submit` | The community registration endpoint accepts a submission | none |
+| `contact_submit` | The contact endpoint accepts a submission | none |
+
+Page views, 90% scrolls and outbound clicks (including the COMPASS Interactive demo) come from GA4 enhanced measurement. Send events with `trackEvent`; gtag.js ignores plain objects pushed to `dataLayer`, which is why `fsl_cta_click` never arrived before 2026-12-26. Submissions with a filled honeypot are not sent.
+
+Community join and Contact have their own CSP, which must allow `*.google-analytics.com`, `analytics.google.com`, `*.analytics.google.com` and `*.googletagmanager.com` in `connect-src`; `npm run verify` checks this.
+
 ### Cross-domain configuration
 
 Use the existing `COMPASS Official Website` property and existing Web data stream. Do not create a

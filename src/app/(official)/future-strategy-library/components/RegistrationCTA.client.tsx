@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { trackEvent } from "../../../../analytics";
 import styles from "../future-strategy-library.module.css";
 import {
   FUTURE_STRATEGY_LIBRARY_REGISTRATION_HREF,
@@ -9,12 +10,6 @@ import {
 } from "../../../../lib/futureStrategyLibrary";
 
 type Placement = "header" | "hero" | "materials" | "fields" | "final" | "sticky";
-
-declare global {
-  interface Window {
-    dataLayer?: unknown[];
-  }
-}
 
 const placementClasses: Record<Placement, string> = {
   header: styles.ctaHeader,
@@ -41,8 +36,7 @@ export function RegistrationCTA({
   const isExternal = isExternalCompassHref(FUTURE_STRATEGY_LIBRARY_REGISTRATION_HREF);
 
   const handleClick = () => {
-    window.dataLayer?.push({
-      event: "fsl_cta_click",
+    trackEvent("fsl_cta_click", {
       placement,
       viewport_category: viewportName()
     });
