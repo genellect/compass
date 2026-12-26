@@ -2,20 +2,46 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ANALYTICS_HOSTNAME, analyticsScript, trackEvent } from "../src/analytics";
 
 /** Runs the inline script as a page would, without loading anything from Google. */
-function visit({ hostname = ANALYTICS_HOSTNAME, webdriver = false, search = "", storage = new Map<string, string>(), full = false } = {}) {
+function visit({
+  hostname = ANALYTICS_HOSTNAME,
+  webdriver = false,
+  search = "",
+  storage = new Map<string, string>(),
+  full = false,
+} = {}) {
   const tags: string[] = [];
   const notices: string[] = [];
   const page: Record<string, unknown> = {};
   const localStorage = {
     getItem: (key: string) => storage.get(key) ?? null,
-    setItem: (key: string, value: string) => { if (full) throw new Error("storage is full"); storage.set(key, value); },
-    removeItem: (key: string) => storage.delete(key)
+    setItem: (key: string, value: string) => {
+      if (full) throw new Error("storage is full");
+      storage.set(key, value);
+    },
+    removeItem: (key: string) => storage.delete(key),
   };
-  const document = { createElement: () => ({ src: "" }), head: { appendChild: (tag: { src: string }) => tags.push(tag.src) } };
+  const document = {
+    createElement: () => ({ src: "" }),
+    head: { appendChild: (tag: { src: string }) => tags.push(tag.src) },
+  };
   // In a browser, `gtag` resolves to window.gtag; `with` gives the function the same lookup.
-  new Function("page", "window", "navigator", "location", "localStorage", "document", "alert", `with (page) { ${analyticsScript} }`)(
+  new Function(
+    "page",
+    "window",
+    "navigator",
+    "location",
+    "localStorage",
+    "document",
+    "alert",
+    `with (page) { ${analyticsScript} }`,
+  )(
     new Proxy(page, { has: (target, key) => key === "gtag" || key in target }),
-    page, { webdriver }, { hostname, search }, localStorage, document, (text: string) => notices.push(text)
+    page,
+    { webdriver },
+    { hostname, search },
+    localStorage,
+    document,
+    (text: string) => notices.push(text),
   );
   return { page, tags, notices, storage };
 }
@@ -28,13 +54,16 @@ describe("GA4", () => {
   it("starts once for a visitor of the production host", () => {
     const { page, tags } = visit();
     expect(tags).toEqual(["https://www.googletagmanager.com/gtag/js?id=G-EHKJ8B8N0Y"]);
-    expect(commands(page).map((command) => Array.from(command as ArrayLike<unknown>)[0])).toEqual(["js", "config"]);
+    expect(commands(page).map((command) => Array.from(command as ArrayLike<unknown>)[0])).toEqual([
+      "js",
+      "config",
+    ]);
   });
 
   it.each([
     ["an automated browser", { webdriver: true }],
     ["a Preview host", { hostname: `branch.${ANALYTICS_HOSTNAME}` }],
-    ["a local host", { hostname: "127.0.0.1" }]
+    ["a local host", { hostname: "127.0.0.1" }],
   ])("never starts for %s", (_name, options) => {
     const { page, tags } = visit(options);
     expect(tags).toEqual([]);
@@ -51,7 +80,9 @@ describe("GA4", () => {
   });
 
   it("does not confirm ?measure=off when the browser cannot keep it", () => {
-    expect(visit({ search: "?measure=off", full: true }).notices).toEqual(["設定を保存できませんでした。このブラウザーは計測されます。"]);
+    expect(visit({ search: "?measure=off", full: true }).notices).toEqual([
+      "設定を保存できませんでした。このブラウザーは計測されます。",
+    ]);
   });
 
   it("sends events in the form gtag.js reads: an arguments object, not a plain object", () => {
@@ -60,10 +91,13 @@ describe("GA4", () => {
     trackEvent("fsl_cta_click", { placement: "hero" });
     trackEvent("contact_submit");
     const sent = commands(page).slice(2);
-    expect(sent.map((command) => Object.prototype.toString.call(command))).toEqual(["[object Arguments]", "[object Arguments]"]);
+    expect(sent.map((command) => Object.prototype.toString.call(command))).toEqual([
+      "[object Arguments]",
+      "[object Arguments]",
+    ]);
     expect(sent.map((command) => Array.from(command as ArrayLike<unknown>))).toEqual([
       ["event", "fsl_cta_click", { placement: "hero" }],
-      ["event", "contact_submit"]
+      ["event", "contact_submit"],
     ]);
   });
 
